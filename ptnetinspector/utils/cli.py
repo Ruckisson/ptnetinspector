@@ -346,6 +346,8 @@ def get_help() -> list:
             ["", "      4-INVENTORY           IPv4 devices and ports revealed by passive observation"],
             ["", "      6-INVENTORY           IPv6 devices and ports revealed by passive observation"],
             ["", "      LOCAL                 Local information of the tester's host, DHCP servers on public addresses"],
+            ["", "      4-DHCP                Settings handed out by DHCP servers, boot, proxy or vendor options (active)"],
+            ["", "      6-DHCP                Settings handed out by DHCPv6 servers, boot or vendor options (active)"],
             ["", "      6-PREDICT-GLOBIP      Device uses predictable IPv6 global address"],
             ["", "      6-PREDICT-LINKLOCALIP Device uses predictable IPv6 link-local address"],
             ["", "   Name and service discovery"],
@@ -459,6 +461,8 @@ def get_help() -> list:
             ["      ptnetinspector -ts VOICE-VLAN-PROBE -i eth0"],
             ["      ptnetinspector -ts FHRP -i eth0"],
             ["      ptnetinspector -ts FHRP-PROBE -i eth0"],
+            ["      ptnetinspector -ts 4-DHCP -i eth0"],
+            ["      ptnetinspector -ts 6-DHCP -i eth0"],
         ]}
     ]
 

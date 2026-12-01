@@ -688,6 +688,7 @@ class SendIPv4:
 
             dhcp = DHCP(options=[
                 ("message-type", "discover"),
+                ("param_req_list", [1, 3, 6, 15, 42, 43, 66, 67, 252]),
                 "end"
             ])
 
