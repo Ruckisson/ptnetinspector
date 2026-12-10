@@ -94,3 +94,5 @@
 "Network","a","","PTV-NET-PORTSEC-MISCONF","Switch does not limit the number of MAC addresses on the port (no port security)","PORT-SECURITY","PTL-NET-PORTSEC-MISCONF"
 "Network","a","4","PTV-NET-4-IPSG-MISCONF","Switch forwards packets with a spoofed source IPv4 address (no IP source guard)","4-IP-SOURCE-GUARD","PTL-NET-4-IPSG-MISCONF"
 "Network","a","6","PTV-NET-6-IPSG-MISCONF","Switch forwards packets with a spoofed source IPv6 address (no IP source guard)","6-IP-SOURCE-GUARD","PTL-NET-6-IPSG-MISCONF"
+"Network","a","4","PTV-NET-4-HANDSHAKE-SPOOF-MISCONF","TCP handshake completed while impersonating a neighbor over IPv4 (no port security, DAI or IP source guard)","4-TCP-HANDSHAKE","PTL-NET-4-HANDSHAKE-SPOOF-MISCONF"
+"Network","a","6","PTV-NET-6-HANDSHAKE-SPOOF-MISCONF","TCP handshake completed while impersonating a neighbor over IPv6 (no port security, DAI or IP source guard)","6-TCP-HANDSHAKE","PTL-NET-6-HANDSHAKE-SPOOF-MISCONF"

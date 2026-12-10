@@ -362,6 +362,8 @@ def get_help() -> list:
             ["", "      PORT-SECURITY         Switch does not limit the number of MAC addresses on the port (active)"],
             ["", "      4-IP-SOURCE-GUARD     Switch forwards packets with a spoofed source IPv4 address (active)"],
             ["", "      6-IP-SOURCE-GUARD     Switch forwards packets with a spoofed source IPv6 address (active)"],
+            ["", "      4-TCP-HANDSHAKE       Complete an IPv4 TCP handshake while impersonating a neighbor's IP and MAC (active)"],
+            ["", "      6-TCP-HANDSHAKE       Complete an IPv6 TCP handshake while impersonating a neighbor's IP and MAC (active)"],
             ["", "      802-1X                Network does not have 802.1x deployed"],
             ["", "   Passive reconnaissance"],
             ["", "      4-INVENTORY           IPv4 devices and ports revealed by passive observation"],
@@ -495,6 +497,8 @@ def get_help() -> list:
             ["      ptnetinspector -ts PORT-SECURITY -i eth0"],
             ["      ptnetinspector -ts 4-IP-SOURCE-GUARD -i eth0"],
             ["      ptnetinspector -ts 6-IP-SOURCE-GUARD -i eth0"],
+            ["      ptnetinspector -ts 4-TCP-HANDSHAKE -i eth0"],
+            ["      ptnetinspector -ts 6-TCP-HANDSHAKE -i eth0"],
         ]}
     ]
 

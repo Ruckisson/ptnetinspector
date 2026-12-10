@@ -547,6 +547,167 @@ class Send:
             time.sleep(1)
 
     @staticmethod
+    def send_tcp_handshake_spoof_v4(interface):
+        Send._send_tcp_handshake_spoof(interface, 4)
+
+    @staticmethod
+    def send_tcp_handshake_spoof_v6(interface):
+        Send._send_tcp_handshake_spoof(interface, 6)
+
+    @staticmethod
+    def _send_tcp_handshake_spoof(interface, version):
+        # Open TCP connections to the gateway from the own address (a baseline
+        # that proves the gateway has an open port and answers a handshake) and
+        # from the real address and MAC of up to three neighbors taken from the
+        # host's own ARP and neighbor cache. A frame with a neighbor's source MAC
+        # moves that MAC in the switch CAM table to this port, so a SYN-ACK the
+        # gateway returns to the neighbor is delivered here instead. Every probe
+        # carries its own source port and sequence number so replies can be
+        # matched back.
+        if not Interface(interface).check_interface():
+            return
+        fieldnames = ["role", "neighbor", "ip", "mac", "target", "port", "sport", "seq"]
+        csv_name = f"handshake_spoof_v{version}.csv"
+        src_mac = get_if_hwaddr(interface)
+        tcp_ports = (443, 80, 22)
+
+        def write_rows(rows):
+            with open(get_csv_path(csv_name, interface), "w", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(rows)
+
+        def own_network():
+            if version == 4:
+                return Send._arp_scan_network(interface)
+            entries = netifaces.ifaddresses(interface).get(netifaces.AF_INET6, [])
+            chosen = None
+            for entry in entries:
+                address = entry.get("addr", "").split("%")[0]
+                prefix = entry.get("netmask", "").split("/")[-1]
+                if not address or not prefix.isdigit():
+                    continue
+                network = ipaddress.ip_interface(f"{address}/{prefix}").network
+                if not is_link_local_ipv6(address):
+                    return address, network
+                chosen = chosen or (address, network)
+            return chosen if chosen else (None, None)
+
+        def resolve_mac(own_ip, target):
+            if version == 4:
+                frame = Ether(src=src_mac, dst="ff:ff:ff:ff:ff:ff") / ARP(op=1, hwsrc=src_mac, psrc=own_ip, pdst=target)
+            else:
+                low = int(ipaddress.IPv6Address(target)) & 0xFFFFFF
+                group = str(ipaddress.IPv6Address(int(ipaddress.IPv6Address("ff02::1:ff00:0")) | low))
+                group_mac = "33:33:ff:%02x:%02x:%02x" % (low >> 16, (low >> 8) & 0xFF, low & 0xFF)
+                frame = Ether(src=src_mac, dst=group_mac) / IPv6(src=own_ip, dst=group, hlim=255) / ICMPv6ND_NS(tgt=target) / ICMPv6NDOptSrcLLAddr(lladdr=src_mac)
+            answered, _ = srp(frame, iface=interface, timeout=3, retry=1, verbose=False)
+            for _, answer in answered:
+                if version == 4 and answer.haslayer(ARP) and answer[ARP].op == 2:
+                    return answer[ARP].hwsrc
+                if version == 6 and answer.haslayer(ICMPv6ND_NA):
+                    return answer[Ether].src
+            return None
+
+        def find_gateway(own_ip):
+            gateways = get_gateway_addresses(interface, IPMode(version == 4, version == 6))
+            gateway = gateways[0].split("%")[0] if gateways else None
+            if gateway:
+                return str(ipaddress.ip_address(gateway))
+            if version == 6:
+                neighbors = subprocess.run(["ip", "-6", "neigh", "show", "dev", interface], capture_output=True, text=True).stdout
+                for line in neighbors.splitlines():
+                    if " router" in line and "FAILED" not in line:
+                        return line.split()[0]
+            return None
+
+        def cached_neighbors():
+            entries = []
+            if version == 4:
+                try:
+                    with open("/proc/net/arp") as handle:
+                        lines = handle.read().splitlines()[1:]
+                except OSError:
+                    lines = []
+                for line in lines:
+                    fields = line.split()
+                    if len(fields) < 6 or fields[5] != interface or fields[3] == "00:00:00:00:00:00":
+                        continue
+                    entries.append((fields[0], fields[3]))
+            else:
+                output = subprocess.run(["ip", "-6", "neigh", "show", "dev", interface], capture_output=True, text=True).stdout
+                for line in output.splitlines():
+                    fields = line.split()
+                    if "lladdr" not in fields[:-1]:
+                        continue
+                    entries.append((fields[0].split("%")[0], fields[fields.index("lladdr") + 1]))
+            return entries
+
+        def load_neighbors(network):
+            result = []
+            seen = set()
+            for ip, mac in cached_neighbors():
+                octets = mac.split(":")
+                if not mac or not ip or len(octets) != 6 or mac.upper() == src_mac.upper():
+                    continue
+                try:
+                    if int(octets[0], 16) & 1:
+                        continue
+                    address = ipaddress.ip_address(ip)
+                except ValueError:
+                    continue
+                if address.version != version or address not in network or ip in (own_ip, gateway):
+                    continue
+                key = (ip, mac.upper())
+                if key in seen:
+                    continue
+                seen.add(key)
+                result.append((ip, mac))
+                if len(result) == 3:
+                    break
+            return result
+
+        own_ip, network = own_network()
+        gateway = find_gateway(own_ip) if own_ip else None
+        gateway_mac = resolve_mac(own_ip, gateway) if (own_ip and gateway) else None
+        if not own_ip or not gateway or not gateway_mac:
+            write_rows([])
+            return
+
+        neighbors = load_neighbors(network)
+        base_sport = 50000 if version == 4 else 51000
+        base_seq = 0x28000000 if version == 4 else 0x28010000
+        rows = []
+
+        def add_probes(role, neighbor, ip, mac):
+            for port in tcp_ports:
+                index = len(rows)
+                rows.append({
+                    "role": role, "neighbor": neighbor, "ip": ip, "mac": mac,
+                    "target": gateway, "port": port,
+                    "sport": base_sport + index, "seq": base_seq + index * 4,
+                })
+
+        add_probes("baseline", "0", own_ip, src_mac)
+        for number, (ip, mac) in enumerate(neighbors, start=1):
+            add_probes("spoofed", str(number), ip, mac)
+        write_rows(rows)
+
+        layer = IP if version == 4 else IPv6
+        for _ in range(2):
+            for row in rows:
+                frame = (
+                    Ether(src=row["mac"], dst=gateway_mac)
+                    / layer(src=row["ip"], dst=gateway)
+                    / TCP(sport=int(row["sport"]), dport=int(row["port"]), flags="S", seq=int(row["seq"]))
+                )
+                sendp_with_retries(
+                    packets=[frame], interface=interface, logger=logger,
+                    context="send-tcp-handshake-spoof", retries=1, retry_delay=0.05, verbose=False,
+                )
+            time.sleep(1)
+
+    @staticmethod
     def send_mcast_group_join_v4(interface):
         # Subscribe to well-known sensitive IPv4 multicast groups (SAP session
         # announcements, PTP) so a port that may join them without a filter
