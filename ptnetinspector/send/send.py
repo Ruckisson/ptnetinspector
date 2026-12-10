@@ -329,14 +329,15 @@ class Send:
         Send._save_flood_window(start, convert_timestamp_to_date(time.time()))
 
     @staticmethod
-    def send_port_security(interface):
+    def send_port_security(interface, safe_max=1):
         # Probe the port's MAC address limit without flooding: send ICMP echo to
         # the gateway from the real MAC (a baseline that proves the path works)
-        # and then from several changing locally-administered source MACs, each
-        # with its own echo identifier. Replies that echo an identifier show the
-        # switch forwarded that source MAC, so a port answering many of them
-        # learns MACs without a limit. The identifiers are written out so the
-        # replies can be matched back regardless of their destination MAC.
+        # and then from a few more changing locally-administered source MACs than
+        # the port is meant to allow, each with its own echo identifier. Replies
+        # that echo an identifier show the switch forwarded that source MAC, so a
+        # port answering more than the allowed number learns MACs without limit.
+        # The allowed count and the identifiers are written out so the replies can
+        # be matched back regardless of their destination MAC.
         if not Interface(interface).check_interface():
             return
         fieldnames = ["role", "mac", "icmp_id"]
@@ -359,11 +360,12 @@ class Send:
             return
         base_id = 0x7000
         probes = [("baseline", src_mac, base_id)]
-        for index in range(1, 7):
-            probes.append(("probe", "02:00:01:00:00:%02x" % index, base_id + index))
+        for index in range(1, safe_max + 3 + 1):
+            probes.append(("probe", "02:00:01:00:%02x:%02x" % (index >> 8, index & 0xFF), base_id + index))
         with open(get_csv_path("port_security.csv"), "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fieldnames)
             writer.writeheader()
+            writer.writerow({"role": "limit", "mac": "", "icmp_id": safe_max})
             for role, mac, icmp_id in probes:
                 writer.writerow({"role": role, "mac": mac, "icmp_id": icmp_id})
         for role, mac, icmp_id in probes:

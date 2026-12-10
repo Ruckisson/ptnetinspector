@@ -1010,7 +1010,7 @@ _ACTIVE_PROBE_CAPTURE = 70
 
 class Run:
     @staticmethod
-    def run_normal_mode(interface, mode, ip_mode, timeout, csv_lock=None, target_codes=None, mac_flood_time=45, wol_macs=None):
+    def run_normal_mode(interface, mode, ip_mode, timeout, csv_lock=None, target_codes=None, mac_flood_time=45, wol_macs=None, portsec_max=1):
         """Run normal (passive/active/802.1x) scanning workflow.
 
         Args:
@@ -1083,6 +1083,8 @@ class Run:
                             probe(interface, mac_flood_time)
                         elif code == "WOL-PROBE":
                             probe(interface, wol_macs)
+                        elif code == "PORT-SECURITY":
+                            probe(interface, portsec_max)
                         else:
                             probe(interface)
                     time.sleep(timeout if timeout and timeout > 0 else _ACTIVE_PROBE_CAPTURE)

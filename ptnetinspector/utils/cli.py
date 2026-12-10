@@ -249,6 +249,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("-ts", dest="target_codes", nargs="+", help="filter vulnerabilities by code (space-separated)")
     parser.add_argument("-tmpret", dest="tmp_retention", type=float, default=1800.0, help="temporary file retention in seconds (default: 1800)")
     parser.add_argument("-mac-flood-time", dest="mac_flood_time", type=int, default=45, help="MAC-FLOODING-DOS sustained flood duration in seconds (default: 45)")
+    parser.add_argument("-portsec-max", dest="portsec_max", type=int, default=1, help="PORT-SECURITY: number of MAC addresses allowed on the port before it is vulnerable (default: 1, max 64)")
     parser.add_argument("-fhrp-password", dest="fhrp_password", choices=["hide", "show"], default="hide", help="FHRP: print the captured plaintext password (default: hide)")
     parser.add_argument("-wol-mac", dest="wol_macs", type=_mac_list, default=None, help="WOL-PROBE: MAC address(es) to wake, comma-separated (default: targets of magic packets heard on the port)")
 
@@ -411,6 +412,7 @@ def get_help() -> list:
             ["", "   default: IPv6 only; add -4 to also scan IPv4"],
             ["-tmpret", "Temporary file retention in seconds (default: 1800; set small for dev reset)"],
             ["-mac-flood-time", "Duration of the MAC-FLOODING-DOS sustained flood in seconds (default: 45)"],
+            ["-portsec-max", "PORT-SECURITY: number of MAC addresses allowed on the port before it is vulnerable (default: 1, max 64)"],
             ["-fhrp-password", "FHRP: print the captured plaintext password (hide|show, default: hide)"],
             ["-wol-mac", "WOL-PROBE: MAC address(es) to wake, comma-separated (default: targets of magic packets heard)"],
             ["-h", "Show this help message and exit"]
@@ -1250,6 +1252,7 @@ def parameter_control(
     tmp_retention,
     targets,
     reverse_dns=False,
+    portsec_max=1,
 ) -> tuple:
     """
     Checks and validates inserted parameters. Returns all variables if no error, otherwise prints errors and exits.
@@ -1307,6 +1310,10 @@ def parameter_control(
         ip_mode = inferred_ip_mode
 
     _require_fakera_params(validated_target_codes, prefix, dns, list_error)
+
+    if portsec_max is not None and not (1 <= portsec_max <= 64):
+        list_error.append("The -portsec-max value must be between 1 and 64.")
+        list_error.append("To test the switch under a large number of MAC addresses, use the MAC-FLOODING test instead.")
 
     if type is None:
         type = inferred_type if inferred_type else ["a"]

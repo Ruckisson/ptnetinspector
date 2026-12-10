@@ -28,7 +28,8 @@ def _reply_line(icmp_id):
     )
 
 
-def _run(baseline=True, probe_hits=0, probes=6, write=True, target_codes=None, mode=None):
+def _run(baseline=True, probe_hits=0, limit=1, write=True, target_codes=None, mode=None):
+    probes = limit + 3
     with tempfile.TemporaryDirectory() as tmpdir:
         vuln_file = Path(tmpdir) / "vulnerability.csv"
         interface = f"testif-{uuid4().hex[:8]}"
@@ -48,6 +49,7 @@ def _run(baseline=True, probe_hits=0, probes=6, write=True, target_codes=None, m
             with open(probe_file, "w", newline="") as handle:
                 writer = csv.DictWriter(handle, fieldnames=["role", "mac", "icmp_id"])
                 writer.writeheader()
+                writer.writerow({"role": "limit", "mac": "", "icmp_id": limit})
                 writer.writerow({"role": "baseline", "mac": SCANNER_MAC, "icmp_id": BASE_ID})
                 for index in range(1, probes + 1):
                     writer.writerow({"role": "probe", "mac": "02:00:01:00:00:%02x" % index, "icmp_id": BASE_ID + index})
@@ -92,30 +94,40 @@ def _run(baseline=True, probe_hits=0, probes=6, write=True, target_codes=None, m
         return net_rows, result, vulns, logs
 
 
-def test_many_answered_macs_is_a_finding():
-    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=5)
+def test_more_macs_than_allowed_is_a_finding():
+    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=4, limit=1)
     assert net_rows and net_rows[0]["Label"] == "1"
     assert [v["vulnCode"] for v in vulns] == [PORT_SECURITY_CODE]
     assert result["label"] == 1
-    assert "does not limit" in result["sentence"]
+    assert "more than 1 MAC address" in result["sentence"]
+
+
+def test_single_extra_mac_is_a_finding_at_default_limit():
+    net_rows, _, vulns, _ = _run(baseline=True, probe_hits=1, limit=1)
+    assert net_rows[0]["Label"] == "1"
+    assert [v["vulnCode"] for v in vulns] == [PORT_SECURITY_CODE]
 
 
 def test_limited_macs_is_not_vulnerable():
-    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=0)
+    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=0, limit=1)
     assert net_rows and net_rows[0]["Label"] == "0"
     assert vulns == []
     assert result["label"] == 0
-    assert "limits the number" in result["sentence"]
+    assert "limits the port to 1 MAC address" in result["sentence"]
 
 
-def test_one_answered_mac_is_not_vulnerable():
-    net_rows, _, vulns, _ = _run(baseline=True, probe_hits=1)
+def test_limit_two_allows_one_extra():
+    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=1, limit=2)
     assert net_rows[0]["Label"] == "0"
     assert vulns == []
+    assert "limits the port to 2 MAC addresses" in result["sentence"]
+    net_rows, _, vulns, _ = _run(baseline=True, probe_hits=2, limit=2)
+    assert net_rows[0]["Label"] == "1"
+    assert [v["vulnCode"] for v in vulns] == [PORT_SECURITY_CODE]
 
 
 def test_no_baseline_is_not_applicable():
-    net_rows, result, vulns, _ = _run(baseline=False, probe_hits=4)
+    net_rows, result, vulns, _ = _run(baseline=False, probe_hits=4, limit=1)
     assert net_rows[0]["Label"] == "2"
     assert vulns == []
     assert "cannot be determined" in result["sentence"]
@@ -123,23 +135,27 @@ def test_no_baseline_is_not_applicable():
     assert net_rows[0]["Label"] == "2"
 
 
-def test_borderline_two_is_not_applicable():
-    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=2)
-    assert net_rows[0]["Label"] == "2"
-    assert vulns == []
-
-
 def test_json_with_and_without_finding():
-    _, _, vulns, logs = _run(baseline=True, probe_hits=6)
+    _, _, vulns, logs = _run(baseline=True, probe_hits=4, limit=1)
     assert [v["vulnCode"] for v in vulns] == [PORT_SECURITY_CODE]
     assert logs
-    _, _, clean, logs = _run(baseline=True, probe_hits=0)
+    _, _, clean, logs = _run(baseline=True, probe_hits=0, limit=1)
     assert clean == []
     assert logs
 
 
 def test_unselected_code_writes_no_result():
-    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=5, target_codes={"WOL"})
+    net_rows, result, vulns, _ = _run(baseline=True, probe_hits=4, limit=1, target_codes={"WOL"})
     assert net_rows == []
     assert result is None
     assert vulns == []
+
+
+def test_portsec_max_argument(monkeypatch):
+    import sys
+    from ptnetinspector.utils.cli import parse_args
+
+    monkeypatch.setattr(sys, "argv", ["ptnetinspector", "-ts", "PORT-SECURITY", "-i", "eth0"])
+    assert parse_args().portsec_max == 1
+    monkeypatch.setattr(sys, "argv", ["ptnetinspector", "-ts", "PORT-SECURITY", "-i", "eth0", "-portsec-max", "5"])
+    assert parse_args().portsec_max == 5
