@@ -252,6 +252,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("-portsec-max", dest="portsec_max", type=int, default=1, help="PORT-SECURITY: number of MAC addresses allowed on the port before it is vulnerable (default: 1, max 64)")
     parser.add_argument("-fhrp-password", dest="fhrp_password", choices=["hide", "show"], default="hide", help="FHRP: print the captured plaintext password (default: hide)")
     parser.add_argument("-wol-mac", dest="wol_macs", type=_mac_list, default=None, help="WOL-PROBE: MAC address(es) to wake, comma-separated (default: targets of magic packets heard on the port)")
+    parser.add_argument("-dtag-outer", dest="dtag_outer", type=int, default=1, help="4/6-DOUBLE-TAGGING: outer tag VLAN of the double-tagged frame (default: 1, the native VLAN)")
+    parser.add_argument("-dtag-vlan", dest="dtag_vlan", type=int, default=None, help="4/6-DOUBLE-TAGGING: single inner VLAN to target instead of sweeping (default: sweep 2-40)")
+    parser.add_argument("-dtag-target", dest="dtag_target", type=str, default=None, help="4/6-DOUBLE-TAGGING: exact target address inside the inner VLAN (use with -dtag-vlan)")
 
     # Print help message if no arguments provided or "-h" is used
     if len(sys.argv) == 1 or "-h" in sys.argv:
@@ -364,6 +367,8 @@ def get_help() -> list:
             ["", "      6-IP-SOURCE-GUARD     Switch forwards packets with a spoofed source IPv6 address (active)"],
             ["", "      4-TCP-HANDSHAKE       Complete an IPv4 TCP handshake while impersonating a neighbor's IP and MAC (active)"],
             ["", "      6-TCP-HANDSHAKE       Complete an IPv6 TCP handshake while impersonating a neighbor's IP and MAC (active)"],
+            ["", "      4-DOUBLE-TAGGING      Reach another VLAN over IPv4 with a double-tagged 802.1Q frame (active)"],
+            ["", "      6-DOUBLE-TAGGING      Reach another VLAN over IPv6 with a double-tagged 802.1Q frame (active)"],
             ["", "      802-1X                Network does not have 802.1x deployed"],
             ["", "   Passive reconnaissance"],
             ["", "      4-INVENTORY           IPv4 devices and ports revealed by passive observation"],
@@ -421,6 +426,9 @@ def get_help() -> list:
             ["-portsec-max", "PORT-SECURITY: number of MAC addresses allowed on the port before it is vulnerable (default: 1, max 64)"],
             ["-fhrp-password", "FHRP: print the captured plaintext password (hide|show, default: hide)"],
             ["-wol-mac", "WOL-PROBE: MAC address(es) to wake, comma-separated (default: targets of magic packets heard)"],
+            ["-dtag-outer", "4/6-DOUBLE-TAGGING: outer tag VLAN of the double-tagged frame (default: 1)"],
+            ["-dtag-vlan", "4/6-DOUBLE-TAGGING: single inner VLAN to target instead of sweeping (default: sweep 2-40)"],
+            ["-dtag-target", "4/6-DOUBLE-TAGGING: exact target address inside the inner VLAN (use with -dtag-vlan)"],
             ["-h", "Show this help message and exit"]
         ]},
         {"passive scan options (mode p)": [
@@ -499,6 +507,8 @@ def get_help() -> list:
             ["      ptnetinspector -ts 6-IP-SOURCE-GUARD -i eth0"],
             ["      ptnetinspector -ts 4-TCP-HANDSHAKE -i eth0"],
             ["      ptnetinspector -ts 6-TCP-HANDSHAKE -i eth0"],
+            ["      ptnetinspector -ts 4-DOUBLE-TAGGING -i eth0"],
+            ["      ptnetinspector -ts 6-DOUBLE-TAGGING -i eth0"],
         ]}
     ]
 

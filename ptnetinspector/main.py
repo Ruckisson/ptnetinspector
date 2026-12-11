@@ -369,7 +369,7 @@ def ptnet_active():
         check_interface_status(Interface_object, interface)
         prepare_networks_file(interface, get_csv_path("networks.csv", interface))
         setup_iptables("a")
-        Run.run_normal_mode(interface, "a", ip_mode, None, target_codes=target_codes, mac_flood_time=args.mac_flood_time, wol_macs=args.wol_macs, portsec_max=args.portsec_max)
+        Run.run_normal_mode(interface, "a", ip_mode, None, target_codes=target_codes, mac_flood_time=args.mac_flood_time, wol_macs=args.wol_macs, portsec_max=args.portsec_max, dtag_outer=args.dtag_outer, dtag_vlan=args.dtag_vlan, dtag_target=args.dtag_target)
         handle_addresses(interface, ip_mode, check_addresses=check_addresses)
         create_vendor_csv()
         sort_all_csv(interface)

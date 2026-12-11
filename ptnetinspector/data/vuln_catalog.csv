@@ -96,3 +96,5 @@
 "Network","a","6","PTV-NET-6-IPSG-MISCONF","Switch forwards packets with a spoofed source IPv6 address (no IP source guard)","6-IP-SOURCE-GUARD","PTL-NET-6-IPSG-MISCONF"
 "Network","a","4","PTV-NET-4-HANDSHAKE-SPOOF-MISCONF","TCP handshake completed while impersonating a neighbor over IPv4 (no port security, DAI or IP source guard)","4-TCP-HANDSHAKE","PTL-NET-4-HANDSHAKE-SPOOF-MISCONF"
 "Network","a","6","PTV-NET-6-HANDSHAKE-SPOOF-MISCONF","TCP handshake completed while impersonating a neighbor over IPv6 (no port security, DAI or IP source guard)","6-TCP-HANDSHAKE","PTL-NET-6-HANDSHAKE-SPOOF-MISCONF"
+"Network","a","4","PTV-NET-4-DBLTAG-VLANHOP","Double-tagged 802.1Q frame reached another VLAN over IPv4 (native VLAN trunk mismatch allows VLAN hopping)","4-DOUBLE-TAGGING","PTL-NET-4-DBLTAG-VLANHOP"
+"Network","a","6","PTV-NET-6-DBLTAG-VLANHOP","Double-tagged 802.1Q frame reached another VLAN over IPv6 (native VLAN trunk mismatch allows VLAN hopping)","6-DOUBLE-TAGGING","PTL-NET-6-DBLTAG-VLANHOP"

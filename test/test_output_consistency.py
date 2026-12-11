@@ -602,7 +602,7 @@ class TestBriefResultLines:
         from ptnetinspector.output.non_json import NEGATED_PREFIXES
         from ptnetinspector.utils.vuln_catalog import load_vuln_catalog
 
-        own_tests = ("TRUNK", "DTP", "DTP-PROBE", "4-INVENTORY", "6-INVENTORY", "LOCAL", "4-SNOOPING", "6-SNOOPING", "4-ISOLATION", "6-ISOLATION", "VOICE-VLAN", "VOICE-VLAN-PROBE", "FHRP", "FHRP-PROBE", "4-MCAST-GROUPS", "6-MCAST-GROUPS", "4-MCAST-GROUPS-PROBE", "6-MCAST-GROUPS-PROBE", "4-DHCP", "6-DHCP", "MAC-FLOODING", "MAC-FLOODING-DOS", "ARP-SCAN", "WOL", "WOL-PROBE", "EAP-METHODS", "PORT-SECURITY", "4-IP-SOURCE-GUARD", "6-IP-SOURCE-GUARD", "4-TCP-HANDSHAKE", "6-TCP-HANDSHAKE")
+        own_tests = ("TRUNK", "DTP", "DTP-PROBE", "4-INVENTORY", "6-INVENTORY", "LOCAL", "4-SNOOPING", "6-SNOOPING", "4-ISOLATION", "6-ISOLATION", "VOICE-VLAN", "VOICE-VLAN-PROBE", "FHRP", "FHRP-PROBE", "4-MCAST-GROUPS", "6-MCAST-GROUPS", "4-MCAST-GROUPS-PROBE", "6-MCAST-GROUPS-PROBE", "4-DHCP", "6-DHCP", "MAC-FLOODING", "MAC-FLOODING-DOS", "ARP-SCAN", "WOL", "WOL-PROBE", "EAP-METHODS", "PORT-SECURITY", "4-IP-SOURCE-GUARD", "6-IP-SOURCE-GUARD", "4-TCP-HANDSHAKE", "6-TCP-HANDSHAKE", "4-DOUBLE-TAGGING", "6-DOUBLE-TAGGING")
         for entry in load_vuln_catalog().values():
             if entry["Test"].upper() in own_tests:
                 continue

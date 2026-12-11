@@ -1003,6 +1003,8 @@ _ACTIVE_PROBES = {
     "6-IP-SOURCE-GUARD": Send.send_ip_source_guard_v6,
     "4-TCP-HANDSHAKE": Send.send_tcp_handshake_spoof_v4,
     "6-TCP-HANDSHAKE": Send.send_tcp_handshake_spoof_v6,
+    "4-DOUBLE-TAGGING": Send.send_double_tagging_v4,
+    "6-DOUBLE-TAGGING": Send.send_double_tagging_v6,
 }
 # The MAC flooding probes put thousands of frames from random 02:00:00 source MACs
 # on the wire; drop them from their own capture so only the switch's forwarding is
@@ -1014,7 +1016,7 @@ _ACTIVE_PROBE_CAPTURE = 70
 
 class Run:
     @staticmethod
-    def run_normal_mode(interface, mode, ip_mode, timeout, csv_lock=None, target_codes=None, mac_flood_time=45, wol_macs=None, portsec_max=1):
+    def run_normal_mode(interface, mode, ip_mode, timeout, csv_lock=None, target_codes=None, mac_flood_time=45, wol_macs=None, portsec_max=1, dtag_outer=1, dtag_vlan=None, dtag_target=None):
         """Run normal (passive/active/802.1x) scanning workflow.
 
         Args:
@@ -1089,6 +1091,8 @@ class Run:
                             probe(interface, wol_macs)
                         elif code == "PORT-SECURITY":
                             probe(interface, portsec_max)
+                        elif code in ("4-DOUBLE-TAGGING", "6-DOUBLE-TAGGING"):
+                            probe(interface, dtag_outer, dtag_vlan, dtag_target)
                         else:
                             probe(interface)
                     time.sleep(timeout if timeout and timeout > 0 else _ACTIVE_PROBE_CAPTURE)

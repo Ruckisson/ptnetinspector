@@ -708,6 +708,101 @@ class Send:
             time.sleep(1)
 
     @staticmethod
+    def send_double_tagging_v4(interface, outer=1, vlan=None, target=None):
+        Send._send_double_tagging(interface, 4, outer, vlan, target)
+
+    @staticmethod
+    def send_double_tagging_v6(interface, outer=1, vlan=None, target=None):
+        Send._send_double_tagging(interface, 6, outer, vlan, target)
+
+    @staticmethod
+    def _send_double_tagging(interface, version, outer=1, vlan=None, target=None):
+        # Send ICMP echo requests wrapped in two 802.1Q tags from a single access
+        # port. The outer tag carries the native VLAN; when it matches the native
+        # VLAN of a trunk the switch forwards the frame untagged, strips the outer
+        # tag and the frame lands in the inner VLAN. The inner source is the
+        # tester's own address and every probe carries a unique ICMP identifier, so
+        # an echo reply routed back untagged shows the frame crossed into the inner
+        # VLAN. Without a usable source address no frame can be sourced, so the CSV
+        # is left empty and the result is undetermined.
+        if not Interface(interface).check_interface():
+            return
+        fieldnames = ["version", "outer", "inner", "target", "src", "id", "seq"]
+        csv_name = f"double_tagging_v{version}.csv"
+        src_mac = get_if_hwaddr(interface)
+
+        def write_rows(rows):
+            with open(get_csv_path(csv_name, interface), "w", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(rows)
+
+        def own_v6():
+            fallback = None
+            for entry in netifaces.ifaddresses(interface).get(netifaces.AF_INET6, []):
+                address = entry.get("addr", "").split("%")[0]
+                if not address:
+                    continue
+                if is_global_unicast_ipv6(address):
+                    return address
+                fallback = fallback or address
+            return fallback
+
+        def v4_targets(inner):
+            if target is not None:
+                return [target]
+            octets = str(own_ip).split(".")
+            return [".".join(octets[:2] + [str(inner), "1"]), ".".join(octets[:2] + [str(inner), "254"])]
+
+        def v6_targets(inner):
+            if target is not None:
+                return [target]
+            groups = ipaddress.IPv6Address(own_ip).exploded.split(":")
+            groups[2] = format(inner, "x")
+            base = ipaddress.IPv6Address(":".join(groups[:4]) + "::")
+            return [str(base + 1), str(base + 0xfe)]
+
+        if version == 4:
+            own_ip, _ = Send._arp_scan_network(interface)
+        else:
+            own_ip = own_v6()
+        if not own_ip:
+            write_rows([])
+            return
+
+        inner_vlans = [vlan] if vlan is not None else [number for number in range(2, 41) if number != outer]
+        base_id = 40000 if version == 4 else 41000
+        rows = []
+        for inner in inner_vlans:
+            for dst in (v4_targets(inner) if version == 4 else v6_targets(inner)):
+                index = len(rows)
+                rows.append({
+                    "version": str(version), "outer": str(outer), "inner": str(inner),
+                    "target": dst, "src": str(own_ip), "id": base_id + index, "seq": 1,
+                })
+        write_rows(rows)
+
+        layer = IP if version == 4 else IPv6
+        for _ in range(2):
+            for row in rows:
+                if version == 4:
+                    payload = ICMP(type="echo-request", id=int(row["id"]), seq=int(row["seq"]))
+                else:
+                    payload = ICMPv6EchoRequest(id=int(row["id"]), seq=int(row["seq"]))
+                frame = (
+                    Ether(src=src_mac, dst="ff:ff:ff:ff:ff:ff")
+                    / Dot1Q(vlan=outer)
+                    / Dot1Q(vlan=int(row["inner"]))
+                    / layer(src=row["src"], dst=row["target"])
+                    / payload
+                )
+                sendp_with_retries(
+                    packets=[frame], interface=interface, logger=logger,
+                    context="send-double-tagging", retries=1, retry_delay=0.05, verbose=False,
+                )
+            time.sleep(0.5)
+
+    @staticmethod
     def send_mcast_group_join_v4(interface):
         # Subscribe to well-known sensitive IPv4 multicast groups (SAP session
         # announcements, PTP) so a port that may join them without a filter
